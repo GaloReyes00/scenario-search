@@ -3,8 +3,8 @@
   "version": "1.0.0",
   "description": "Simple API + SQLite database + control plane (round-robin load balancer)",
   "scripts": {
-    "api1": "PORT=4001 node api/server.js",
-    "api2": "PORT=4002 node api/server.js",
+    "api1": "PORT=4001 node --env-file=.env api/server.js",
+    "api2": "PORT=4002 node --env-file=.env api/server.js",
     "proxy": "node control-plane/proxy.js"
   },
   "dependencies": {
