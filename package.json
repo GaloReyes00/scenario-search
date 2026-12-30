@@ -1,0 +1,14 @@
+{
+  "name": "simple-stack",
+  "version": "1.0.0",
+  "description": "Simple API + SQLite database + control plane (round-robin load balancer)",
+  "scripts": {
+    "api1": "PORT=4001 node api/server.js",
+    "api2": "PORT=4002 node api/server.js",
+    "proxy": "node control-plane/proxy.js"
+  },
+  "dependencies": {
+    "better-sqlite3": "^12.4.1",
+    "express": "^4.21.2"
+  }
+}
