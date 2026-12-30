@@ -12,7 +12,7 @@ const http = require('http');
 const PORT = 3000;
 
 // The "registry": every API instance the control plane knows about.
-// Add a third entry and run PORT=4003 node api/server.js to scale out.
+// Add a third entry and run PORT=4003 node --env-file=.env api/server.js to scale out.
 const BACKENDS = [
   { host: 'localhost', port: 4001, healthy: false },
   { host: 'localhost', port: 4002, healthy: false },

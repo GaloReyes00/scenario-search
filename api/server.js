@@ -1,16 +1,16 @@
 // server.js — a simple REST API for "tasks", backed by SQLite.
 //
-// Run one instance:   PORT=4001 node api/server.js
-// Run a second one:   PORT=4002 node api/server.js
+// Run one instance:   PORT=4001 node --env-file=.env api/server.js
+// Run a second one:   PORT=4002 node --env-file=.env api/server.js
 // The control plane routes traffic across all running instances.
 
 const express = require('express');
+const cors = require('./cors');
+const requireApiKey = require('./auth');
 const db = require('./db');
 
 const PORT = process.env.PORT || 4001;
 const app = express();
-
-app.use(express.json());
 
 // Tag every response with which instance handled it,
 // so you can watch the control plane spread traffic around.
@@ -19,10 +19,16 @@ app.use((req, res, next) => {
   next();
 });
 
-// The control plane pings this to know the instance is alive
+app.use(cors);
+
+// The control plane pings this to know the instance is alive (no key needed)
 app.get('/health', (req, res) => {
   res.json({ status: 'ok', instance: `api-${PORT}` });
 });
+
+// Everything under /tasks needs the API key, checked before the body is read
+app.use('/tasks', requireApiKey);
+app.use(express.json());
 
 // ---- CRUD ----
 
