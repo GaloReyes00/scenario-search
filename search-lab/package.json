@@ -1,0 +1,14 @@
+{
+  "name": "dental-search-lab",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Interactive map comparing keyword search with search by meaning",
+  "type": "module",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@huggingface/transformers": "^3.8.1"
+  }
+}
