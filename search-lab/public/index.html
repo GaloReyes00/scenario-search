@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dental Search Lab</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --page: #f9f9f9; --surface: #ffffff; --ink: #191919; --ink-2: #666666;
+    --line: #e7e7e7; --dot: #c2c2c2; --match: #257de0; --query: #f47230; --critical: #dc3c3d;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --page: #0b0b0b; --surface: #191919; --ink: #efefef; --ink-2: #9c9c9c;
+      --line: #303030; --dot: #5a5a5a; --match: #338ced; --query: #e76624;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--page); color: var(--ink); font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 1180px; margin: 0 auto; padding: 32px 16px 48px; }
+  h1 { font-size: 28px; line-height: 1.2; margin: 0 0 4px; text-wrap: balance; }
+  h2 { font-size: 16px; margin: 0; }
+  p { margin: 0; }
+  .soft { color: var(--ink-2); font-size: 14px; }
+
+  form { display: flex; gap: 8px; margin: 24px 0 12px; }
+  input { flex: 1; min-width: 0; font: inherit; font-size: 18px; padding: 12px 16px; color: var(--ink); background: var(--surface); border: 1px solid var(--dot); border-radius: 8px; }
+  button { font: inherit; cursor: pointer; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); padding: 6px 12px; }
+  form button { background: var(--ink); color: var(--page); border-color: var(--ink); padding: 0 24px; }
+  :focus-visible { outline: 2px solid var(--match); outline-offset: 2px; }
+  .examples { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 24px; }
+  .examples button { font-size: 14px; }
+
+  .layout { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 16px; align-items: start; }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px; }
+  .side { display: grid; gap: 16px; }
+  @media (max-width: 800px) { .layout { grid-template-columns: minmax(0, 1fr); } }
+
+  .map { position: relative; }
+  svg { display: block; width: 100%; height: auto; }
+  .phrase { fill: var(--dot); stroke: var(--surface); stroke-width: 1; transition: fill .2s; }
+  .phrase.match { fill: var(--match); r: 6px; }
+  .link { stroke: var(--match); stroke-width: 1.5; opacity: .5; }
+  .query { fill: var(--query); stroke: var(--surface); stroke-width: 2; }
+  .query-label { fill: var(--ink); font-size: 14px; font-weight: 600; paint-order: stroke; stroke: var(--surface); stroke-width: 4px; }
+  .hit { fill: transparent; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 8px 0; }
+  .legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; background: var(--key); }
+  #tip { position: absolute; pointer-events: none; max-width: 240px; padding: 8px 12px; background: var(--ink); color: var(--page); border-radius: 8px; font-size: 14px; line-height: 1.4; }
+  #tip[hidden] { display: none; }
+
+  ol { list-style: none; margin: 12px 0 0; padding: 0; }
+  li { padding: 8px 0; border-top: 1px solid var(--line); }
+  .row { display: flex; justify-content: space-between; gap: 12px; }
+  .score { font-variant-numeric: tabular-nums; color: var(--ink-2); font-size: 14px; }
+  #verdict { font-size: 20px; line-height: 1.3; font-weight: 600; margin-top: 4px; }
+  #urgent { margin-top: 12px; padding: 12px; border: 2px solid var(--critical); border-radius: 8px; font-size: 14px; }
+  #urgent[hidden] { display: none; }
+  details { margin-top: 16px; }
+  summary { cursor: pointer; }
+  .scroll { max-height: 320px; overflow: auto; margin-top: 12px; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; text-align: left; }
+  th, td { padding: 6px 12px 6px 0; border-top: 1px solid var(--line); vertical-align: top; }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Dental Search Lab</h1>
+  <p class="soft">Type what a patient might say, in English or Spanish. See what a search by meaning finds that keywords miss.</p>
+
+  <form>
+    <input id="q" name="q" maxlength="200" autocomplete="off" aria-label="What the patient says" placeholder="my tooth feels weird" required>
+    <button>Search</button>
+  </form>
+  <div class="examples" aria-label="Examples"></div>
+
+  <div class="layout">
+    <section class="card">
+      <h2>Map of <span id="count"></span> phrases</h2>
+      <p class="soft">Phrases with similar meanings tend to sit near each other. Hover over a dot to read it.</p>
+      <div class="legend soft">
+        <span style="--key: var(--query)">What you typed</span>
+        <span style="--key: var(--match)">5 closest in meaning</span>
+        <span style="--key: var(--dot)">Everything else</span>
+      </div>
+      <div class="map"><svg viewBox="0 0 640 520" role="img" aria-label="Map of phrases by meaning"></svg><div id="tip" hidden></div></div>
+      <p class="soft">The map squeezes 384 dimensions into 2 and spreads the dots out to fill the space, so a close match can look far away. Trust the list.</p>
+    </section>
+
+    <div class="side">
+      <section class="card" aria-live="polite">
+        <h2>By meaning</h2>
+        <p id="verdict"></p>
+        <p id="urgent" hidden><strong id="urgent-title"></strong> <span id="urgent-text"></span> For trouble breathing or fast-spreading swelling, call 911. This demo sorts requests and does not give medical advice.</p>
+        <ol id="meaning"></ol>
+        <p id="time" class="soft"></p>
+      </section>
+      <section class="card" aria-live="polite">
+        <h2>By keyword</h2>
+        <ol id="keyword"></ol>
+      </section>
+    </div>
+  </div>
+
+  <details class="card">
+    <summary>All phrases (made up, no real patients)</summary>
+    <div class="scroll"><table><thead><tr><th>Phrase</th><th>Topic</th></tr></thead><tbody></tbody></table></div>
+  </details>
+</main>
+
+<script>
+const $ = selector => document.querySelector(selector);
+const svg = $('svg'), tip = $('#tip'), input = $('#q');
+const WIDTH = 640, HEIGHT = 520, PAD = 16;
+const EXAMPLES = ['I couldn\'t sleep because of my tooth', 'me duele la muela', 'something popped off when I was chewing', 'can I come in another day instead', 'I hate needles', 'my throat feels like it is closing'];
+
+// Always set text with textContent, never innerHTML, so typed text can't run as code
+const el = (tag, text, className) => {
+  const node = document.createElement(tag);
+  if (text !== undefined) node.textContent = text;
+  if (className) node.className = className;
+  return node;
+};
+const shape = (tag, attributes) => {
+  const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
+  for (const [name, value] of Object.entries(attributes)) node.setAttribute(name, value);
+  return node;
+};
+
+let phrases = [], dots = [], place, overlay, latest = 0;
+
+function drawMap() {
+  // Most phrases crowd the middle. Mixing each dot's real position with its rank (1st, 2nd,
+  // 3rd from the left...) spreads the crowd out. Left stays left and right stays right.
+  const SPREAD = 0.75; // 0 = real distances, 1 = perfectly even
+  const fit = (axis, size) => {
+    const sorted = phrases.map(phrase => phrase.at[axis]).sort((a, b) => a - b);
+    const low = sorted[0], high = sorted.at(-1);
+    return value => {
+      const real = (value - low) / (high - low);
+      const rank = sorted.filter(other => other < value).length / (sorted.length - 1);
+      const position = PAD + (real * (1 - SPREAD) + rank * SPREAD) * (size - 2 * PAD);
+      return Math.max(10, Math.min(size - 10, position)); // keep unusual queries on screen
+    };
+  };
+  const fitX = fit(0, WIDTH), fitY = fit(1, HEIGHT);
+  place = ([x, y]) => [fitX(x), HEIGHT - fitY(y)];
+
+  overlay = shape('g', {});
+  const marks = shape('g', {}), targets = shape('g', {});
+  dots = phrases.map(phrase => {
+    const [cx, cy] = place(phrase.at);
+    const dot = shape('circle', { cx, cy, r: 3.5, class: 'phrase' });
+    const target = shape('circle', { cx, cy, r: 8, class: 'hit' });
+    target.addEventListener('pointerenter', () => showTip(phrase, cx, cy));
+    target.addEventListener('pointerleave', () => { tip.hidden = true; });
+    marks.append(dot);
+    targets.append(target);
+    return dot;
+  });
+  svg.append(marks, overlay, targets);
+}
+
+function showTip(phrase, x, y) {
+  tip.replaceChildren(el('strong', phrase.text), el('div', phrase.topic));
+  tip.hidden = false;
+  const scale = svg.clientWidth / WIDTH;
+  tip.style.left = Math.max(0, Math.min(x * scale + 12, svg.clientWidth - tip.offsetWidth)) + 'px';
+  tip.style.top = Math.max(0, y * scale - tip.offsetHeight - 12) + 'px';
+}
+
+function fillList(list, hits, score) {
+  list.replaceChildren(...hits.map(hit => {
+    const phrase = phrases[hit.index], item = el('li'), row = el('div', undefined, 'row');
+    row.append(el('span', phrase.text));
+    if (score) row.append(el('span', score(hit), 'score'));
+    item.append(row, el('div', phrase.topic, 'soft'));
+    return item;
+  }));
+}
+
+async function search(query) {
+  const mine = ++latest;
+  const response = await fetch('/api/search?q=' + encodeURIComponent(query));
+  const result = await response.json();
+  if (mine !== latest) return; // a newer search already started
+  $('#urgent').hidden = true;
+  if (!response.ok) { $('#verdict').textContent = 'Search failed: ' + result.error; return; }
+
+  const topicIsUrgent = phrases.some(phrase => phrase.topic === result.topic && phrase.urgent);
+  $('#verdict').textContent = result.confident ? result.topic : 'No close match. These are the nearest guesses.';
+  // Err on the side of caution: warn if the topic is urgent, or a decent match in the top 3 is
+  $('#urgent').hidden = !topicIsUrgent && !result.meaning.slice(0, 3).some((hit, rank) => phrases[hit.index].urgent && (rank === 0 || hit.score >= 0.5));
+  $('#urgent-title').textContent = topicIsUrgent ? '⚠ Urgent topic.' : '⚠ Could be urgent.';
+  $('#urgent-text').textContent = topicIsUrgent
+    ? 'The front desk should act on this right away.'
+    : 'One of the closest matches is an urgent topic, so the front desk should ask more.';
+  fillList($('#meaning'), result.meaning, hit => hit.score.toFixed(2));
+  $('#time').textContent = `Similarity: 1.00 means identical. Took ${result.ms} ms.`;
+  fillList($('#keyword'), result.keyword);
+  if (!result.keyword.length) $('#keyword').append(el('li', 'Nothing found. No phrase shares an important word.', 'soft'));
+
+  const matches = new Set(result.meaning.map(hit => hit.index));
+  dots.forEach((dot, index) => dot.classList.toggle('match', matches.has(index)));
+  const [x, y] = place(result.at);
+  const label = shape('text', { x: x > WIDTH / 2 ? x - 14 : x + 14, y: y + 5, class: 'query-label', 'text-anchor': x > WIDTH / 2 ? 'end' : 'start' });
+  label.textContent = query.length > 32 ? query.slice(0, 31) + '…' : query;
+  overlay.replaceChildren(
+    ...result.meaning.map(hit => {
+      const [x2, y2] = place(phrases[hit.index].at);
+      return shape('line', { x1: x, y1: y, x2, y2, class: 'link' });
+    }),
+    shape('circle', { cx: x, cy: y, r: 8, class: 'query' }),
+    label
+  );
+}
+
+const run = query => search(query).catch(() => { $('#verdict').textContent = 'Can\'t reach the server. Is npm start still running?'; });
+
+$('form').addEventListener('submit', event => {
+  event.preventDefault();
+  if (input.value.trim()) run(input.value.trim());
+});
+for (const example of EXAMPLES) {
+  const button = el('button', example);
+  button.type = 'button';
+  button.addEventListener('click', () => { input.value = example; run(example); });
+  $('.examples').append(button);
+}
+
+fetch('/api/phrases').then(response => response.json()).then(data => {
+  phrases = data;
+  $('#count').textContent = phrases.length;
+  $('tbody').append(...phrases.map(phrase => {
+    const row = el('tr');
+    row.append(el('td', phrase.text), el('td', phrase.topic));
+    return row;
+  }));
+  drawMap();
+  input.value = EXAMPLES[0];
+  run(EXAMPLES[0]);
+}).catch(() => { $('#verdict').textContent = 'Can\'t reach the server. Is npm start still running?'; });
+</script>
+</body>
+</html>
